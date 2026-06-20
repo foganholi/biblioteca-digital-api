@@ -7,4 +7,3 @@ INSERT INTO livro (titulo, ano_publicacao, isbn, disponivel, autor_id, categoria
     ('A Hora da Estrela', 1977, '9788532508126', TRUE, 3, 3);
 INSERT INTO emprestimo (livro_id, usuario_id, data_emprestimo, data_devolucao, status) VALUES
     (2, 1, '2026-06-10', NULL, 'ATIVO');
-
