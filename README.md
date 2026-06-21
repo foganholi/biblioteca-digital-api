@@ -53,9 +53,27 @@ A API usa `http://localhost:8084` e carrega dados iniciais no H2.
 curl "http://localhost:8084/livros?disponivel=true"
 curl "http://localhost:8084/livros?autorId=1"
 curl "http://localhost:8084/livros?categoriaId=3"
+curl "http://localhost:8084/livros?disponivel=true&autorId=1&categoriaId=1"
 ```
 
 ## Exemplos JSON
+
+Autor ou categoria:
+
+```json
+{
+  "nome": "Literatura brasileira"
+}
+```
+
+Usuário:
+
+```json
+{
+  "nome": "Fernanda Reis",
+  "email": "fernanda@example.com"
+}
+```
 
 Cadastro de livro:
 

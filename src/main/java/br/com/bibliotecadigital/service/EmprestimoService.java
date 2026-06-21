@@ -1,9 +1,16 @@
 package br.com.bibliotecadigital.service;
 
-import br.com.bibliotecadigital.dto.*;
-import br.com.bibliotecadigital.exception.*;
-import br.com.bibliotecadigital.model.*;
-import br.com.bibliotecadigital.repository.*;
+import br.com.bibliotecadigital.dto.EmprestimoRequest;
+import br.com.bibliotecadigital.dto.EmprestimoResponse;
+import br.com.bibliotecadigital.exception.RecursoNaoEncontradoException;
+import br.com.bibliotecadigital.exception.RegraNegocioException;
+import br.com.bibliotecadigital.model.Emprestimo;
+import br.com.bibliotecadigital.model.Livro;
+import br.com.bibliotecadigital.model.StatusEmprestimo;
+import br.com.bibliotecadigital.model.Usuario;
+import br.com.bibliotecadigital.repository.EmprestimoRepository;
+import br.com.bibliotecadigital.repository.LivroRepository;
+import br.com.bibliotecadigital.repository.UsuarioRepository;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,52 +28,53 @@ public class EmprestimoService {
   }
 
   @Transactional
-  public EmprestimoResponse emprestar(EmprestimoRequest r) {
-    Livro l =
+  public EmprestimoResponse emprestar(EmprestimoRequest request) {
+    Livro livro =
         livros
-            .findById(r.livroId())
+            .findById(request.livroId())
             .orElseThrow(() -> new RecursoNaoEncontradoException("Livro não encontrado"));
-    if (!l.isDisponivel()) throw new RegraNegocioException("Livro indisponível para empréstimo");
-    Usuario u =
+    if (!livro.isDisponivel())
+      throw new RegraNegocioException("Livro indisponível para empréstimo");
+    Usuario usuario =
         usuarios
-            .findById(r.usuarioId())
+            .findById(request.usuarioId())
             .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado"));
-    l.emprestar();
-    return cv(emprestimos.save(new Emprestimo(l, u)));
+    livro.emprestar();
+    return converter(emprestimos.save(new Emprestimo(livro, usuario)));
   }
 
   @Transactional
   public EmprestimoResponse devolver(Long id) {
-    Emprestimo e = entidade(id);
-    if (e.getStatus() == StatusEmprestimo.DEVOLVIDO)
+    Emprestimo emprestimo = buscarEmprestimo(id);
+    if (emprestimo.getStatus() == StatusEmprestimo.DEVOLVIDO)
       throw new RegraNegocioException("Empréstimo já devolvido");
-    e.devolver();
-    e.getLivro().devolver();
-    return cv(e);
+    emprestimo.devolver();
+    emprestimo.getLivro().devolver();
+    return converter(emprestimo);
   }
 
   @Transactional(readOnly = true)
   public List<EmprestimoResponse> ativos() {
     return emprestimos.findByStatusOrderByDataEmprestimoDesc(StatusEmprestimo.ATIVO).stream()
-        .map(this::cv)
+        .map(this::converter)
         .toList();
   }
 
-  private Emprestimo entidade(Long id) {
+  private Emprestimo buscarEmprestimo(Long id) {
     return emprestimos
         .findById(id)
         .orElseThrow(() -> new RecursoNaoEncontradoException("Empréstimo não encontrado"));
   }
 
-  private EmprestimoResponse cv(Emprestimo e) {
+  private EmprestimoResponse converter(Emprestimo emprestimo) {
     return new EmprestimoResponse(
-        e.getId(),
-        e.getLivro().getId(),
-        e.getLivro().getTitulo(),
-        e.getUsuario().getId(),
-        e.getUsuario().getNome(),
-        e.getDataEmprestimo(),
-        e.getDataDevolucao(),
-        e.getStatus());
+        emprestimo.getId(),
+        emprestimo.getLivro().getId(),
+        emprestimo.getLivro().getTitulo(),
+        emprestimo.getUsuario().getId(),
+        emprestimo.getUsuario().getNome(),
+        emprestimo.getDataEmprestimo(),
+        emprestimo.getDataDevolucao(),
+        emprestimo.getStatus());
   }
 }

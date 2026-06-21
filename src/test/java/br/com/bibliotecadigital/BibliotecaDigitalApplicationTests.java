@@ -24,4 +24,16 @@ class BibliotecaDigitalApplicationTests {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.mensagem").value("Livro indisponível para empréstimo"));
   }
+
+  @Test
+  void deveCombinarFiltrosDeLivros() throws Exception {
+    mvc.perform(
+            get("/livros")
+                .param("disponivel", "true")
+                .param("autorId", "1")
+                .param("categoriaId", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].titulo").value("Dom Casmurro"))
+        .andExpect(jsonPath("$[0].disponivel").value(true));
+  }
 }

@@ -1,10 +1,19 @@
 package br.com.bibliotecadigital.service;
 
-import br.com.bibliotecadigital.dto.*;
-import br.com.bibliotecadigital.exception.*;
-import br.com.bibliotecadigital.model.*;
-import br.com.bibliotecadigital.repository.*;
+import br.com.bibliotecadigital.dto.LivroRequest;
+import br.com.bibliotecadigital.dto.LivroResponse;
+import br.com.bibliotecadigital.exception.RecursoNaoEncontradoException;
+import br.com.bibliotecadigital.exception.RegraNegocioException;
+import br.com.bibliotecadigital.model.Autor;
+import br.com.bibliotecadigital.model.Categoria;
+import br.com.bibliotecadigital.model.Livro;
+import br.com.bibliotecadigital.repository.AutorRepository;
+import br.com.bibliotecadigital.repository.CategoriaRepository;
+import br.com.bibliotecadigital.repository.LivroRepository;
+import jakarta.persistence.criteria.Predicate;
+import java.util.ArrayList;
 import java.util.List;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,40 +30,47 @@ public class LivroService {
   }
 
   @Transactional
-  public LivroResponse criar(LivroRequest r) {
-    String isbn = r.isbn().trim();
+  public LivroResponse criar(LivroRequest request) {
+    String isbn = request.isbn().trim();
     if (livros.existsByIsbn(isbn)) throw new RegraNegocioException("ISBN já cadastrado");
-    Autor a =
+    Autor autor =
         autores
-            .findById(r.autorId())
+            .findById(request.autorId())
             .orElseThrow(() -> new RecursoNaoEncontradoException("Autor não encontrado"));
-    Categoria c =
+    Categoria categoria =
         categorias
-            .findById(r.categoriaId())
+            .findById(request.categoriaId())
             .orElseThrow(() -> new RecursoNaoEncontradoException("Categoria não encontrada"));
-    return cv(livros.save(new Livro(r.titulo().trim(), r.anoPublicacao(), isbn, a, c)));
+    return converter(
+        livros.save(
+            new Livro(request.titulo().trim(), request.anoPublicacao(), isbn, autor, categoria)));
   }
 
   @Transactional(readOnly = true)
   public List<LivroResponse> listar(Boolean disponivel, Long autorId, Long categoriaId) {
-    List<Livro> r;
-    if (autorId != null) r = livros.findByAutorIdOrderByTitulo(autorId);
-    else if (categoriaId != null) r = livros.findByCategoriaIdOrderByTitulo(categoriaId);
-    else if (disponivel != null) r = livros.findByDisponivelOrderByTitulo(disponivel);
-    else r = livros.findAll();
-    return r.stream().map(this::cv).toList();
+    Specification<Livro> specification =
+        (root, query, builder) -> {
+          List<Predicate> filtros = new ArrayList<>();
+          if (disponivel != null) filtros.add(builder.equal(root.get("disponivel"), disponivel));
+          if (autorId != null) filtros.add(builder.equal(root.get("autor").get("id"), autorId));
+          if (categoriaId != null)
+            filtros.add(builder.equal(root.get("categoria").get("id"), categoriaId));
+          query.orderBy(builder.asc(root.get("titulo")));
+          return builder.and(filtros.toArray(Predicate[]::new));
+        };
+    return livros.findAll(specification).stream().map(this::converter).toList();
   }
 
-  private LivroResponse cv(Livro l) {
+  private LivroResponse converter(Livro livro) {
     return new LivroResponse(
-        l.getId(),
-        l.getTitulo(),
-        l.getAnoPublicacao(),
-        l.getIsbn(),
-        l.isDisponivel(),
-        l.getAutor().getId(),
-        l.getAutor().getNome(),
-        l.getCategoria().getId(),
-        l.getCategoria().getNome());
+        livro.getId(),
+        livro.getTitulo(),
+        livro.getAnoPublicacao(),
+        livro.getIsbn(),
+        livro.isDisponivel(),
+        livro.getAutor().getId(),
+        livro.getAutor().getNome(),
+        livro.getCategoria().getId(),
+        livro.getCategoria().getNome());
   }
 }
